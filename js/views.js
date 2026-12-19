@@ -127,6 +127,14 @@
             h('p', { class: 'row-sub', text: b.uncategorizedCount + (b.uncategorizedCount === 1 ? ' transaction' : ' transactions') + '. Tap to sort them.' })), chev()))));
     }
 
+    if (b.other > 0) {
+      root.append(h('div', { class: 'section' }, h('div', { class: 'card rows' },
+        h('button', { class: 'row alert', type: 'button', onclick: () => act.go('feed', { feedFilter: 'other', feedMonth: b.key }) },
+          h('span', { class: 'alert-icon is-info', 'aria-hidden': 'true', text: 'i' }),
+          h('div', { class: 'row-main' }, h('p', { class: 'row-title', text: FM.money0(b.other) + ' of spending has no budget category' }),
+            h('p', { class: 'row-sub', text: b.otherCount + (b.otherCount === 1 ? ' transaction the Treasurer counts as spending, but Tiller files' : ' transactions the Treasurer counts as spending, but Tiller files') + ' under a non-spending category like Transfer. Tap to check.' })), chev()))));
+    }
+
     if (!b.groups.length) root.append(h('div', { class: 'card empty', text: 'No household spending or budget for this month.' }));
     b.groups.forEach((g) => {
       const card = h('div', { class: 'card' });
@@ -175,6 +183,7 @@
     root.append(search);
 
     const filters = [['all', 'All'], ['home', 'Household'], ['biz', 'Business'], ['uncat', 'No category'], ['review', 'Needs a company'], ['income', 'Money in']];
+    if (state.feedFilter === 'other') filters.push(['other', 'Spending, no budget category · ' + FM.monthName(state.feedMonth || m.thisMonth)]);
     root.append(h('div', { class: 'filters', role: 'group', 'aria-label': 'Filter' },
       filters.map(([k, label]) => h('button', { class: 'filter', type: 'button', 'aria-pressed': state.feedFilter === k ? 'true' : 'false',
         onclick: () => act.set({ feedFilter: k, feedLimit: 60 }) }, label))));
@@ -187,6 +196,7 @@
       if (f === 'uncat' && t.category) return false;
       if (f === 'review' && !m.reviewIds.has(t.id)) return false;
       if (f === 'income' && t.amount <= 0) return false;
+      if (f === 'other' && !(t.month === (state.feedMonth || m.thisMonth) && FM.isOtherSpend(m, t))) return false;
       if (q && !(t.desc + ' ' + t.category + ' ' + t.account + ' ' + t.entity + ' ' + Math.abs(t.amount).toFixed(2)).toLowerCase().includes(q)) return false;
       return true;
     });

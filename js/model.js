@@ -42,7 +42,7 @@
 
     // What each company owes the household
     const tp = FM.table(raw.payback);
-    m.payback = tp.rows.filter((r) => r[0]).map((r) => ({
+    m.payback = tp.rows.filter((r) => r[0] && !/^total$/i.test(String(r[0]).trim())).map((r) => ({
       entity: String(tp.get(r, 'Entity')),
       net: FM.num(tp.get(r, 'Net owed to you'))
     }));
@@ -128,8 +128,12 @@
     m.accounts.forEach((a) => { if (a.kind === 'Business' && a.owner) ents2.add(a.owner); });
     m.payback.forEach((p) => ents2.add(p.entity));
     m.spend.forEach((s) => ents2.add(s.entity));
-    ents2.delete(HOUSEHOLD); ents2.delete('Review'); ents2.delete('');
+    ents2.delete(HOUSEHOLD); ents2.delete('Review'); ents2.delete('Total'); ents2.delete('');
     m.entities = Array.from(ents2).sort();
+
+    // Which Treasurer types count as spending: the ones it adds up on TR Spend.
+    // Transfers, card payments, money paid for an LLC (Reimbursement) and income are left out, like the Treasurer does.
+    m.spendTypes = new Set(m.spend.map((x) => x.type).filter(Boolean));
     const types = new Set();
     m.spend.forEach((s) => types.add(s.type));
     Object.values(m.overrides).forEach((o) => o.type && types.add(o.type));
@@ -151,22 +155,42 @@
     return 0;
   };
 
+  // Does this household transaction count as spending? Follows the Treasurer's type when it has one.
+  const NOT_SPEND = ['Transfer', 'Card Payment', 'Reimbursement', 'Income'];
+  FM.countsAsSpend = (m, t) => {
+    if (!t.etype) return true;
+    if (m.spendTypes && m.spendTypes.size) return m.spendTypes.has(t.etype);
+    return !NOT_SPEND.includes(t.etype);
+  };
+
   // Household spending per category in a month (Tiller amounts: spending is negative).
   FM.householdSpend = (m, key) => {
     const byCat = {};
-    let uncategorized = 0, uncategorizedCount = 0, unknown = 0;
+    let uncategorized = 0, uncategorizedCount = 0, other = 0, otherCount = 0;
     const income = {};
     for (const t of m.tx) {
       if (t.month !== key || t.entity !== HOUSEHOLD) continue;
       const c = m.catByName[t.category];
+      if (c && c.type === 'Income' && !c.hidden) {
+        if (!['Transfer', 'Card Payment', 'Reimbursement'].includes(t.etype)) income[c.name] = (income[c.name] || 0) + t.amount;
+        continue;
+      }
+      if (!FM.countsAsSpend(m, t)) continue;
       if (!t.category) { if (t.amount < 0) { uncategorized += -t.amount; uncategorizedCount++; } continue; }
-      if (!c) { if (t.amount < 0) unknown += -t.amount; continue; }
-      if (c.hidden) continue;
-      if (c.type === 'Expense') byCat[c.name] = (byCat[c.name] || 0) - t.amount;
-      else if (c.type === 'Income') income[c.name] = (income[c.name] || 0) + t.amount;
+      if (FM.isOtherSpend(m, t)) { other += -t.amount; otherCount++; continue; }
+      byCat[c.name] = (byCat[c.name] || 0) - t.amount;
     }
-    return { byCat, income, uncategorized, uncategorizedCount, unknown };
+    return { byCat, income, uncategorized, uncategorizedCount, other, otherCount };
   };
+
+  // Spending the Treasurer counts whose Tiller category is not a spending category (e.g. "Transfer").
+  FM.isOtherSpend = (m, t) => {
+    if (t.entity !== HOUSEHOLD || !t.category || !FM.countsAsSpend(m, t)) return false;
+    const c = m.catByName[t.category];
+    if (c && c.type === 'Income' && !c.hidden) return false;
+    return !c || c.hidden || c.type !== 'Expense';
+  };
+
 
   FM.budgetMonth = (m, key) => {
     const s = FM.householdSpend(m, key);
@@ -180,7 +204,7 @@
       budget += b; spent += sp;
       (groups[c.group] = groups[c.group] || []).push({ cat: c, budget: b, spent: sp });
     }
-    spent += s.uncategorized + s.unknown;
+    spent += s.uncategorized + s.other;
     const order = ['Living', 'Discretionary', 'Financial', 'Other'];
     const groupList = Object.keys(groups).sort((a, b) => {
       const ia = order.indexOf(a), ib = order.indexOf(b);
@@ -193,7 +217,7 @@
     const pace = isCurrent ? m.today.getDate() / FM.daysInMonth(key) : key < m.thisMonth ? 1 : 0;
     const unbudgeted = expense.filter((c) => !FM.budgetOf(m, c, key));
     return { key, budget, spent, left: budget - spent, groups: groupList, income: incomeCats, pace, isCurrent,
-      uncategorized: s.uncategorized, uncategorizedCount: s.uncategorizedCount, unknown: s.unknown, unbudgetedCats: unbudgeted };
+      uncategorized: s.uncategorized, uncategorizedCount: s.uncategorizedCount, other: s.other, otherCount: s.otherCount, unbudgetedCats: unbudgeted };
   };
 
   // Spending in one category over earlier months (for quick budget picks).
@@ -204,7 +228,7 @@
       const k = FM.addMonths(key, -i);
       if (k < firstMonth && out.length) break; // no bank history that far back
       let sp = 0;
-      for (const t of m.tx) if (t.month === k && t.entity === HOUSEHOLD && t.category === catName) sp -= t.amount;
+      for (const t of m.tx) if (t.month === k && t.entity === HOUSEHOLD && t.category === catName && FM.countsAsSpend(m, t)) sp -= t.amount;
       out.push({ key: k, spent: sp });
     }
     return out;

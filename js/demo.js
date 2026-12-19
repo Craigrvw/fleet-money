@@ -118,7 +118,7 @@
     const sums = {};
     txRows.forEach((row, i) => {
       const [id, ent, type] = tagged[i];
-      if (ent === 'Personal' || row[4] >= 0) return;
+      if (row[4] >= 0) return;
       const k = FM.monthKey(FM.serialToDate(row[1])) + '|' + ent + '|' + type;
       sums[k] = (sums[k] || 0) - row[4];
     });
