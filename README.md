@@ -21,10 +21,10 @@ A private phone app for one household. It shows the household budget, money in e
 
 ## One-time setup (about 20 minutes)
 
-### 1. Put the app online
-The app is a folder of plain files. It needs an `https://` address, because Google sign-in refuses plain `http` except on this Mac. Free options:
-- **GitHub Pages:** a repository with Pages turned on, giving an address like `https://<user>.github.io/fleet-money/`.
-- **Cloudflare Pages:** needs a Cloudflare account.
+### 1. Put the app online (done)
+The app is live on GitHub Pages at **https://craigrvw.github.io/fleet-money/**. Every push to `main` republishes it within a minute or two.
+
+Google sign-in needs an `https://` address; plain `http` works only on this Mac (`localhost`).
 
 ### 2. Create the Google sign-in key
 In [Google Cloud Console](https://console.cloud.google.com/), signed in as the account that owns the Tiller sheet:
@@ -37,12 +37,12 @@ In [Google Cloud Console](https://console.cloud.google.com/), signed in as the a
    - Under **Test users**, add each person's Google account. Only these accounts can sign in.
 5. Go to **Data access** and add the scope `https://www.googleapis.com/auth/spreadsheets`.
 6. Go to **Clients → Create client** and choose **Web application**:
-   - **Authorized JavaScript origins:** `https://<your-host>` and `http://localhost:5180`
-   - **Authorized redirect URIs:** the full app address with its ending slash (for example `https://<user>.github.io/fleet-money/`) and `http://localhost:5180/`
+   - **Authorized JavaScript origins:** `https://craigrvw.github.io` and `http://localhost:5180`
+   - **Authorized redirect URIs:** `https://craigrvw.github.io/fleet-money/` and `http://localhost:5180/` (keep the ending slash)
 7. Copy the **Client ID**. It ends in `.apps.googleusercontent.com`.
 
 ### 3. Add the key to the app
-Paste the Client ID into `js/config.js` (`clientId: '...'`) and publish the change. The Client ID is meant to be public, so it is safe in the code.
+Paste the Client ID into `js/config.js` (`clientId: '...'`), then commit and push. GitHub Pages republishes it. The Client ID is meant to be public, so it is safe in the code.
 
 ### 4. Make sure everyone can open the sheet
 Each person's Google account needs **Editor** access to the Tiller sheet, so they can change budgets and categories.
