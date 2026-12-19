@@ -114,9 +114,11 @@
       h('div', { class: 'budget-totals' },
         h('div', {}, h('span', { class: 'k', text: 'Budget' }), h('span', { class: 'v', text: FM.money0(b.budget) })),
         h('div', {}, h('span', { class: 'k', text: 'Spent' }), h('span', { class: 'v', text: FM.money0(b.spent) })),
-        h('div', {}, h('span', { class: 'k', text: b.left < 0 ? 'Over' : 'Left' }), h('span', { class: 'v' + (b.left < 0 ? ' neg' : ''), text: FM.money0(Math.abs(b.left)) }))),
+        b.budget > 0
+          ? h('div', {}, h('span', { class: 'k', text: b.left < 0 ? 'Over' : 'Left' }), h('span', { class: 'v' + (b.left < 0 ? ' neg' : ''), text: FM.money0(Math.abs(b.left)) }))
+          : h('div', {}, h('span', { class: 'k', text: 'Left' }), h('span', { class: 'v', text: '—' }))),
       meter(b.spent, b.budget, b.isCurrent ? b.pace : 0, true),
-      h('div', { class: 'meter-legend' }, h('span', { text: 'Household only' }), b.isCurrent ? h('span', { text: 'Dashed line = even pace' }) : null));
+      h('div', { class: 'meter-legend' }, h('span', { text: b.budget > 0 ? 'Household only' : 'Household only · no budget set yet' }), b.isCurrent && b.budget > 0 ? h('span', { text: 'Dashed line = even pace' }) : null));
     root.append(totals);
 
     if (b.uncategorized > 0) {

@@ -1,6 +1,6 @@
 // Keeps the app's own files on the phone so it opens fast. It never stores or touches Google data:
 // only same-origin files are handled; calls to Google go straight to the network.
-const VERSION = 'fleet-money-v3';
+const VERSION = 'fleet-money-v4';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/config.js', 'js/util.js', 'js/auth.js', 'js/backend.js', 'js/demo.js', 'js/model.js', 'js/views.js', 'js/sheets.js', 'js/app.js',
